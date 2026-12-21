@@ -147,38 +147,40 @@ app.on('before-quit', () => {
   actions.stop()
 })
 app.on('window-all-closed', () => app.quit())
-await app.whenReady()
-protocol.handle('folio', asset)
-session.defaultSession.setPermissionRequestHandler((_contents, _permission, cb) => cb(false))
-window = new BrowserWindow({
-  width: 1280,
-  height: 860,
-  minWidth: 820,
-  minHeight: 620,
-  show: !smoke,
-  backgroundColor: '#fdfdf9',
-  autoHideMenuBar: true,
-  webPreferences: {
-    preload: join(import.meta.dirname, 'preload.cjs'),
-    contextIsolation: true,
-    sandbox: true,
-    nodeIntegration: false,
-    spellcheck: false,
-  },
-})
-window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-window.webContents.on('will-navigate', (e) => e.preventDefault())
-window.webContents.on('render-process-gone', () => {
-  actions.stop()
-  download?.abort()
-})
-if (smoke) {
-  window.webContents.on('console-message', (_e, details) => console.log(details.message))
-  setTimeout(() => app.exit(1), 45000)
-}
-await window.loadURL(origin + '/')
-if (smoke) {
-  const ok = await window.webContents.executeJavaScript(`(async()=>{
+app
+  .whenReady()
+  .then(async () => {
+    protocol.handle('folio', asset)
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, cb) => cb(false))
+    window = new BrowserWindow({
+      width: 1280,
+      height: 860,
+      minWidth: 820,
+      minHeight: 620,
+      show: !smoke,
+      backgroundColor: '#fdfdf9',
+      autoHideMenuBar: true,
+      webPreferences: {
+        preload: join(import.meta.dirname, 'preload.cjs'),
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        spellcheck: false,
+      },
+    })
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    window.webContents.on('will-navigate', (e) => e.preventDefault())
+    window.webContents.on('render-process-gone', () => {
+      actions.stop()
+      download?.abort()
+    })
+    if (smoke) {
+      window.webContents.on('console-message', (_e, details) => console.log(details.message))
+      setTimeout(() => app.exit(1), 45000)
+    }
+    await window.loadURL(origin + '/')
+    if (smoke) {
+      const ok = await window.webContents.executeJavaScript(`(async()=>{
     for(let i=0;i<150;i++){
       if(document.querySelector('#sheet canvas') && document.querySelector('#total').textContent==='/ 3'
         && document.querySelector('#modelsDesktop') && !document.querySelector('#quiz').disabled){
@@ -190,6 +192,11 @@ if (smoke) {
     console.error(document.body.innerText)
     return false
   })()`)
-  console.log('Desktop smoke test', ok)
-  app.exit(ok ? 0 : 1)
-}
+      console.log('Desktop smoke test', ok)
+      app.exit(ok ? 0 : 1)
+    }
+  })
+  .catch((error) => {
+    console.error(error)
+    app.exit(1)
+  })
