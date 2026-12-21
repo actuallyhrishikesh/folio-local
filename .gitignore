@@ -4,3 +4,7 @@ node_modules/
 .env*
 *.pdf
 !public/sample.pdf
+
+dist/
+runtime/
+*.gguf

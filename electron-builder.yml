@@ -1,0 +1,38 @@
+appId: io.github.actuallyhrishikesh.folio
+productName: Folio Local
+artifactName: Folio-Local-${version}-${os}-${arch}.${ext}
+npmRebuild: false
+files:
+  - public/**/*
+  - desktop/main.js
+  - desktop/runtime.js
+  - desktop/library.js
+  - desktop/preload.cjs
+  - models.js
+  - LICENSE
+  - "!node_modules/@napi-rs/**/*"
+  - "!node_modules/pdfjs-dist/{types,web,legacy,image_decoders}/**/*"
+  - "!node_modules/pdfjs-dist/build/*.map"
+extraResources:
+  - from: runtime
+    to: runtime
+mac:
+  target: dmg
+  category: public.app-category.education
+  identity: "-"
+  hardenedRuntime: false
+  icon: desktop/icon.png
+  minimumSystemVersion: "13.3"
+win:
+  target: nsis
+  icon: desktop/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+linux:
+  target: deb
+  category: Education
+  icon: desktop/icon.png
+  executableName: folio-local
+  maintainer: actuallyhrishikesh <68328930+actuallyhrishikesh@users.noreply.github.com>

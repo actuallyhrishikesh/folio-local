@@ -1,18 +1,28 @@
 {
   "name": "folio-local",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Read PDFs, ask questions and practice recall with a local Ollama model.",
+  "description": "Offline PDF reading, cited answers and recall quizzes with local language models.",
   "engines": {
     "node": ">=22.13.0"
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "prepare-runtime": "node desktop/prepare.js",
+    "desktop": "npm run prepare-runtime && electron .",
+    "bundle": "npm run prepare-runtime && electron-builder --publish never"
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "main": "desktop/main.js",
+  "author": "actuallyhrishikesh",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "homepage": "https://github.com/actuallyhrishikesh/folio-local"
 }

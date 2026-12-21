@@ -329,12 +329,16 @@ async function ask(raw, scope, quiz = false) {
   controls()
   bottom()
   try {
-    const response = await post(
-      '/api/ask',
-      { model: model(), question, sources, previous: context, quiz },
-      request.signal,
-    )
-    const reply = await response.json()
+    const payload = { model: model(), question, sources, previous: context, quiz }
+    let reply
+    if (window.folio) {
+      request.signal.addEventListener('abort', () => window.folio.stop(), { once: true })
+      reply = await window.folio.ask(payload)
+      request.signal.throwIfAborted()
+    } else {
+      const response = await post('/api/ask', payload, request.signal)
+      reply = await response.json()
+    }
     if (reply.error) throw new Error(reply.error)
     if (reply.unverified) {
       status.textContent = 'NO MATCHING QUOTE'
@@ -395,84 +399,89 @@ function activeModel() {
   $('status').classList.toggle('ready', Boolean(model()))
   $('setup').hidden = Boolean(model())
 }
-async function refresh(prefer = model()) {
-  $('modelState').textContent = 'Checking Ollama…'
-  $('refresh').disabled = true
-  try {
-    const response = await fetch('/api/models')
-    const list = await response.json()
-    if (!Array.isArray(list)) throw new Error(list.error)
-    $('models').replaceChildren(...list.map((name) => new Option(name, name)))
-    const match =
-      list.find((name) => name.toLowerCase() === prefer.toLowerCase()) ||
-      list.find((name) => name === 'qwen2.5:3b')
-    if (match) $('models').value = match
-    $('modelState').textContent = list.length
-      ? ''
-      : 'No local GGUF chat models found. Download one below.'
-  } catch (e) {
-    $('models').replaceChildren()
-    $('modelState').textContent = e.message
-  } finally {
-    activeModel()
-    $('refresh').disabled = false
+if (location.protocol === 'folio:') {
+  const { setupDesktop } = await import('./desktop.js')
+  setupDesktop({ $, model, activeModel })
+} else {
+  async function refresh(prefer = model()) {
+    $('modelState').textContent = 'Checking Ollama…'
+    $('refresh').disabled = true
+    try {
+      const response = await fetch('/api/models')
+      const list = await response.json()
+      if (!Array.isArray(list)) throw new Error(list.error)
+      $('models').replaceChildren(...list.map((name) => new Option(name, name)))
+      const match =
+        list.find((name) => name.toLowerCase() === prefer.toLowerCase()) ||
+        list.find((name) => name === 'qwen2.5:3b')
+      if (match) $('models').value = match
+      $('modelState').textContent = list.length
+        ? ''
+        : 'No local GGUF chat models found. Download one below.'
+    } catch (e) {
+      $('models').replaceChildren()
+      $('modelState').textContent = e.message
+    } finally {
+      activeModel()
+      $('refresh').disabled = false
+    }
   }
-}
-$('models').onchange = activeModel
-$('refresh').onclick = () => refresh()
-$('modelBtn').onclick = $('setup').onclick = () => {
-  $('settings').showModal()
+  $('models').onchange = activeModel
+  $('refresh').onclick = () => refresh()
+  $('modelBtn').onclick = $('setup').onclick = () => {
+    $('settings').showModal()
+    refresh()
+  }
+  $('close').onclick = () => $('settings').close()
+  $('hf').onclick = () => ($('repo').value = 'hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M')
+  let download
+  $('cancel').onclick = () => download?.abort()
+  $('pull').onsubmit = async (e) => {
+    e.preventDefault()
+    if (download) return
+    download = new AbortController()
+    $('cancel').hidden = false
+    for (const id of ['download', 'repo', 'hf']) $(id).disabled = true
+    $('progress').textContent = 'Contacting the model registry…'
+    const name = $('repo').value.trim()
+    try {
+      const response = await post('/api/pull', { model: name }, download.signal)
+      if (!response.ok) throw new Error((await response.json()).error)
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+      let buffer = '',
+        complete = false
+      while (true) {
+        const { value, done } = await reader.read()
+        buffer += value || '\n'
+        const lines = buffer.split('\n')
+        buffer = lines.pop()
+        for (const line of lines) {
+          if (!line.trim()) continue
+          const row = JSON.parse(line)
+          if (row.error) throw new Error(row.error)
+          $('progress').textContent =
+            row.status +
+            (row.total ? ' · ' + Math.round((100 * (row.completed || 0)) / row.total) + '%' : '')
+          if (row.status === 'success') complete = true
+        }
+        if (done) break
+      }
+      if (!complete) throw new Error('Download interrupted. Try again to resume.')
+      const repo = name
+        .replace(/^(?:https?:\/\/)?(?:huggingface\.co|hf\.co)\//i, '')
+        .replace(/\/$/, '')
+      await refresh(
+        repo.includes('/') ? 'hf.co/' + repo + (repo.includes(':') ? '' : ':latest') : repo,
+      )
+      $('progress').textContent = 'Downloaded. Check the active chat model above.'
+    } catch (e) {
+      $('progress').textContent = download.signal.aborted ? 'Download cancelled.' : e.message
+    } finally {
+      download = null
+      $('cancel').hidden = true
+      for (const id of ['download', 'repo', 'hf']) $(id).disabled = false
+    }
+  }
   refresh()
 }
-$('close').onclick = () => $('settings').close()
-$('hf').onclick = () => ($('repo').value = 'hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M')
-let download
-$('cancel').onclick = () => download?.abort()
-$('pull').onsubmit = async (e) => {
-  e.preventDefault()
-  if (download) return
-  download = new AbortController()
-  $('cancel').hidden = false
-  for (const id of ['download', 'repo', 'hf']) $(id).disabled = true
-  $('progress').textContent = 'Contacting the model registry…'
-  const name = $('repo').value.trim()
-  try {
-    const response = await post('/api/pull', { model: name }, download.signal)
-    if (!response.ok) throw new Error((await response.json()).error)
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-    let buffer = '',
-      complete = false
-    while (true) {
-      const { value, done } = await reader.read()
-      buffer += value || '\n'
-      const lines = buffer.split('\n')
-      buffer = lines.pop()
-      for (const line of lines) {
-        if (!line.trim()) continue
-        const row = JSON.parse(line)
-        if (row.error) throw new Error(row.error)
-        $('progress').textContent =
-          row.status +
-          (row.total ? ' · ' + Math.round((100 * (row.completed || 0)) / row.total) + '%' : '')
-        if (row.status === 'success') complete = true
-      }
-      if (done) break
-    }
-    if (!complete) throw new Error('Download interrupted. Try again to resume.')
-    const repo = name
-      .replace(/^(?:https?:\/\/)?(?:huggingface\.co|hf\.co)\//i, '')
-      .replace(/\/$/, '')
-    await refresh(
-      repo.includes('/') ? 'hf.co/' + repo + (repo.includes(':') ? '' : ':latest') : repo,
-    )
-    $('progress').textContent = 'Downloaded. Check the active chat model above.'
-  } catch (e) {
-    $('progress').textContent = download.signal.aborted ? 'Download cancelled.' : e.message
-  } finally {
-    download = null
-    $('cancel').hidden = true
-    for (const id of ['download', 'repo', 'hf']) $(id).disabled = false
-  }
-}
-refresh()
 openPDF()

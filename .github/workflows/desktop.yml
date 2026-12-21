@@ -1,0 +1,72 @@
+name: Desktop installers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            extension: dmg
+          - os: windows-latest
+            extension: exe
+          - os: ubuntu-24.04
+            extension: deb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run bundle
+      - name: Check packaged Mac reader
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict "dist/mac-arm64/Folio Local.app"
+          "dist/mac-arm64/Folio Local.app/Contents/Resources/runtime/llama-server" --version
+          "dist/mac-arm64/Folio Local.app/Contents/MacOS/Folio Local" --folio-smoke
+      - name: Check packaged Windows reader
+        if: runner.os == 'Windows'
+        run: |
+          & "dist/win-unpacked/resources/runtime/llama-server.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "Missing inference engine" }
+          $app = Start-Process "dist/win-unpacked/Folio Local.exe" -ArgumentList "--folio-smoke" -Wait -PassThru
+          if ($app.ExitCode -ne 0) { throw "Reader smoke test failed" }
+      - name: Check packaged Linux reader
+        if: runner.os == 'Linux'
+        run: |
+          LD_LIBRARY_PATH=dist/linux-unpacked/resources/runtime dist/linux-unpacked/resources/runtime/llama-server --version
+          xvfb-run -a dist/linux-unpacked/folio-local --no-sandbox --folio-smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.extension }}
+          path: dist/*.${{ matrix.extension }}
+          if-no-files-found: error
+          compression-level: 0
+  stage:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+      - name: Stage installers for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test "$(gh release view v0.2.0 --json isDraft --jq .isDraft)" = true
+          sha256sum Folio-Local-* > SHA256SUMS.txt
+          gh release upload v0.2.0 Folio-Local-* SHA256SUMS.txt --clobber

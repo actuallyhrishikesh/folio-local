@@ -567,3 +567,28 @@ hr {
 .layer mark {
   color: transparent;
 }
+#modelsDesktop .actions,
+#lookup,
+#custom,
+#choice,
+#meter {
+  margin-top: 12px;
+}
+#lookup button {
+  margin-top: 5px;
+}
+#meter {
+  width: 100%;
+  accent-color: var(--green);
+}
+#card {
+  font-size: 13px;
+  color: var(--green);
+  text-decoration: underline;
+}
+#done {
+  width: 100%;
+}
+#settings {
+  max-height: 90dvh;
+}
