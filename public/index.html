@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Folio Local · PDF reader</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="mark.svg" width="35" height="35" alt="" />
+      <strong>Folio <em>Local</em></strong>
+      <button
+        id="modelBtn"
+        class="outline"
+        title="Choose a model or download one from Hugging Face"
+      >
+        <i id="status"></i><span id="active">Models</span
+        ><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <button class="primary" id="open">
+        <svg viewBox="0 0 24 24"><path d="M2 18V5a1 1 0 0 1 1-1h6l3 3h8v3M2 19l3-9h17l-3 9z" /></svg
+        >Open PDF
+      </button>
+      <input hidden type="file" accept=".pdf,application/pdf" id="file" />
+    </header>
+    <main>
+      <section aria-label="PDF reader">
+        <nav>
+          <svg viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5" /></svg>
+          <span id="filename">Opening PDF…</span><small id="demo">Sample</small>
+          <div class="space"></div>
+          <button id="prev" aria-label="Previous page">‹</button>
+          <input id="page" aria-label="Page number" inputmode="numeric" value="1" /><span
+            id="total"
+          ></span>
+          <button id="next" aria-label="Next page">›</button>
+          <b></b>
+          <button id="minus" aria-label="Zoom out">−</button
+          ><button id="zoom" title="Fit to width">Fit</button
+          ><button id="plus" aria-label="Zoom in">+</button>
+        </nav>
+        <div
+          id="viewer"
+          tabindex="0"
+          aria-label="PDF page. Use left and right arrows to change page."
+        >
+          <div id="sheet"></div>
+        </div>
+        <div id="notice" role="status" hidden></div>
+      </section>
+      <aside>
+        <nav>
+          <svg viewBox="0 0 24 24">
+            <path d="M4 4h16a1 1 0 0 1 1 1v12H9l-6 4V5zM7 9h10M7 13h6" />
+          </svg>
+          <strong>Reading assistant</strong>
+          <div class="space"></div>
+          <button id="clear" title="Clear this chat">Clear chat</button>
+        </nav>
+        <div id="thread">
+          <div id="intro">
+            <div class="eyebrow">READING COMPANION</div>
+            <h1>Ask as you read.</h1>
+            <p>Ask about the whole PDF or select a passage. Follow the quotes back to the page.</p>
+            <div id="ideas"></div>
+          </div>
+          <div id="messages" aria-live="polite"></div>
+        </div>
+        <div id="bottom">
+          <button id="setup" hidden>Set up a local model →</button>
+          <button id="selection" hidden title="Remove selection"></button>
+          <div class="actions">
+            <button id="summary">
+              <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h9" /></svg
+              ><span id="summaryLabel">Summarize page</span>
+            </button>
+            <button id="quiz">
+              <svg viewBox="0 0 24 24">
+                <path d="M2 8l10-5 10 5-10 5zM6 10v6q6 6 12 0v-6M22 8v8" /></svg
+              >Quiz me
+            </button>
+          </div>
+          <form id="composer">
+            <textarea
+              id="question"
+              rows="2"
+              maxlength="1000"
+              aria-label="Question"
+              placeholder="Ask a question…"
+              spellcheck="false"
+            ></textarea>
+            <div class="actions">
+              <small id="scopeLabel" hidden>Selected passage</small
+              ><select id="scope" aria-label="Search in">
+                <option value="all">Whole PDF</option>
+                <option value="page">Current page</option>
+              </select>
+              <div class="space"></div>
+              <button id="send" class="primary" aria-label="Send question">
+                <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
+              </button>
+              <button type="button" id="stop" hidden>Stop</button>
+            </div>
+          </form>
+          <footer>
+            <svg viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3" /></svg
+            >On this device only · Check quotes for accuracy
+          </footer>
+        </div>
+      </aside>
+    </main>
+    <dialog id="settings" aria-labelledby="modelTitle">
+      <button id="close" aria-label="Close">×</button>
+      <h2 id="modelTitle">Local models</h2>
+      <p>
+        Start Ollama on this computer. Once you have a compatible model, you can disconnect from the
+        internet.
+      </p>
+      <label for="models">Installed chat models</label>
+      <div class="actions">
+        <select id="models"></select
+        ><button id="refresh" class="outline">Refresh</button>
+      </div>
+      <p id="modelState" role="status"></p>
+      <hr />
+      <h3>Download a model</h3>
+      <p>
+        Choose Qwen2.5 3B (about 1.9 GB) or paste a public Hugging Face GGUF repository. Add a tag
+        such as <code>:Q4_K_M</code> to pick a quantization.
+      </p>
+      <form id="pull">
+        <label for="repo">Model name or Hugging Face URL</label>
+        <input id="repo" value="qwen2.5:3b" required maxlength="200" spellcheck="false" />
+        <button type="button" id="hf">Try Qwen’s Hugging Face repository</button>
+        <p>
+          Downloads use the internet and may take several GB. Check the publisher and model license
+          first.
+        </p>
+        <button id="download" class="primary">Download with Ollama</button>
+        <button id="cancel" type="button" hidden>Cancel download</button>
+        <p role="status" id="progress"></p>
+      </form>
+    </dialog>
+  </body>
+</html>

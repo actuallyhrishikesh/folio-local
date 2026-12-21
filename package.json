@@ -1,0 +1,18 @@
+{
+  "name": "folio-local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read PDFs, ask questions and practice recall with a local Ollama model.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  },
+  "license": "MIT"
+}
